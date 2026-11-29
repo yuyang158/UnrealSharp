@@ -24,13 +24,14 @@ class FCSScriptBuilder;
 class FProjectSourceCodeNavigation;
 class FCSSubobjectEditorCustomization;
 class FCSBlueprintEditorCustomization;
+struct FObjectPostCDOCompiledContext;
 
 struct FCSManagedEditorCallbacks
 {
     FCSManagedEditorCallbacks() = default;
     
     // Borrow the array for the synchronous callback; do not pass a non-trivial TArray by value across the managed boundary.
-    using FRecompileDirtyProjects = bool(__stdcall*)(void*, const TArray<FString>*);
+    using FRecompileDirtyProjects = bool(__stdcall*)(void*, const TArray<FString>*, bool, bool*);
     using FRecompileChangedFile = void(__stdcall*)(const TCHAR*, const TCHAR*, void*);
     using FRemoveSourceFile = void(__stdcall*)(const TCHAR*, const TCHAR*);
     
@@ -82,6 +83,7 @@ public:
 
 private:
     void RegisterSubobjectEditorCustomization();
+    void OnObjectPostCDOCompiled(UObject* Object, const FObjectPostCDOCompiledContext& Context);
 
     TSharedPtr<FProjectSourceCodeNavigation> SourceCodeNavigation;
     TSharedPtr<FCSSubobjectEditorCustomization> SubobjectEditorCustomization;
