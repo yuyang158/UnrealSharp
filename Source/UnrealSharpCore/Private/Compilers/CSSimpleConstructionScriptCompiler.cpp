@@ -31,6 +31,25 @@ void FCSSimpleConstructionScriptCompiler::CompileSimpleConstructionScript(UClass
 	{
 		return;
 	}
+
+	bool bHasDefaultComponents = false;
+	for (const FCSPropertyReflectionData& PropertyReflectionData : PropertiesReflectionData)
+	{
+		if (PropertyReflectionData.SafeCast<FCSDefaultComponentType>(ECSPropertyType::DefaultComponent).IsValid())
+		{
+			bHasDefaultComponents = true;
+			break;
+		}
+	}
+
+	if (Outer->HasAnyClassFlags(CLASS_Abstract) && !bHasDefaultComponents)
+	{
+		// Skip creating USimpleConstructionScript for abstract C# actor base classes with no
+		// default components; USimpleConstructionScript's constructor runs ValidateSceneRootNodes()
+		// and synthesizes a DefaultSceneRootNode that would hijack RootComponent from derived actors.
+		*SimpleConstructionScript = nullptr;
+		return;
+	}
 	
 	UBlueprintGeneratedClass* GeneratedClass = static_cast<UBlueprintGeneratedClass*>(Outer);
 	USimpleConstructionScript* CurrentSCS = SimpleConstructionScript->Get();

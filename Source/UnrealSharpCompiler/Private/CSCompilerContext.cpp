@@ -163,7 +163,9 @@ void FCSCompilerContext::ValidateSimpleConstructionScript() const
 		return;
 	}
 	
-	const TArray<FCSPropertyReflectionData>& Properties = GetReflectionData()->Properties;
+	TSharedPtr<const FCSClassReflectionData> ReflectionData = GetReflectionData();
+	UCSManagedClassCompiler::SetClassFlags(MainClass, ReflectionData);
+	const TArray<FCSPropertyReflectionData>& Properties = ReflectionData->Properties;
 	
 	FCSSimpleConstructionScriptCompiler::CompileSimpleConstructionScript(MainClass, &MainClass->SimpleConstructionScript, Properties);
 	USimpleConstructionScript* SimpleConstructionScript = MainClass->SimpleConstructionScript;

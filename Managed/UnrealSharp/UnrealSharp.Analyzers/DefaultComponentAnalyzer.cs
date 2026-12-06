@@ -33,7 +33,7 @@ public class DefaultComponentAnalyzer : DiagnosticAnalyzer
 
     public const string DefaultComponentRootOverrideAnalyzerId = "US0015";
     private static readonly LocalizableString DefaultComponentRootOverrideAnalyzerTitle = "UnrealSharp RootComponent Override Analyzer";
-    private static readonly LocalizableString DefaultComponentRootOverrideAnalyzerMessageFormat = "Property '{0}' specifies RootComponent = true, but managed Actor base class '{1}' already owns an SCS root component. Mark '{1}' with [UClass(ClassFlags.Abstract)] (without USceneComponent default components) or remove RootComponent = true.";
+    private static readonly LocalizableString DefaultComponentRootOverrideAnalyzerMessageFormat = "Property '{0}' specifies RootComponent = true, but managed Actor base class '{1}' already owns an SCS root component. Mark '{1}' with [UClass(ClassFlags.Abstract)] (without DefaultComponent properties) or remove RootComponent = true.";
     private static readonly LocalizableString DefaultComponentRootOverrideAnalyzerDescription = "Ensures derived managed Actor classes do not declare RootComponent = true when a managed Actor base class already owns an SCS root component.";
     private static readonly DiagnosticDescriptor DefaultComponentRootOverrideRule = new(DefaultComponentRootOverrideAnalyzerId, DefaultComponentRootOverrideAnalyzerTitle, DefaultComponentRootOverrideAnalyzerMessageFormat, RuleCategory.Category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: DefaultComponentRootOverrideAnalyzerDescription);
     
@@ -98,7 +98,7 @@ public class DefaultComponentAnalyzer : DiagnosticAnalyzer
                 }
 
                 bool isAbstract = baseClassAttribute is not null && HasAbstractClassFlag(baseClassAttribute);
-                if (!isAbstract || HasDefaultSceneComponent(baseType))
+                if (!isAbstract || HasDefaultComponent(baseType))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(
                         DefaultComponentRootOverrideRule,
@@ -210,7 +210,7 @@ public class DefaultComponentAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool HasDefaultSceneComponent(INamedTypeSymbol typeSymbol)
+    private static bool HasDefaultComponent(INamedTypeSymbol typeSymbol)
     {
         foreach (ISymbol member in typeSymbol.GetMembers())
         {
@@ -224,8 +224,7 @@ public class DefaultComponentAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            if (AnalyzerStatics.IsDefaultComponent(propAttr) &&
-                AnalyzerStatics.InheritsFrom(prop, AnalyzerStatics.USceneComponent))
+            if (AnalyzerStatics.IsDefaultComponent(propAttr))
             {
                 return true;
             }
