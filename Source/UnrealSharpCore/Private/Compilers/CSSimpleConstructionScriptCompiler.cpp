@@ -109,7 +109,7 @@ void FCSSimpleConstructionScriptCompiler::CompileSimpleConstructionScript(UClass
 	USCS_Node* DefaultSceneRootComponent = FindObject<USCS_Node>(CurrentSCS, *DefaultSceneRoot_UnrealSharp);
 	if (IsValid(DefaultSceneRootComponent))
 	{
-		if (ActorRootComponentInfo.Name != DefaultSceneRootComponent->GetVariableName())
+		if (!ActorRootComponentInfo.IsValid() || ActorRootComponentInfo.Name != DefaultSceneRootComponent->GetVariableName())
 		{
 			CurrentSCS->RemoveNode(DefaultSceneRootComponent, false);
 			DefaultSceneRootComponent->MarkAsGarbage();
@@ -513,10 +513,20 @@ void FCSSimpleConstructionScriptCompiler::TryFindOrPromoteRootComponent(USimpleC
 
 	if (!RootComponentNode.IsValid())
 	{
-		// Last resort, make a default scene root
-		USCS_Node* Node = CreateNode(SimpleConstructionScript, Outer, USceneComponent::StaticClass(), "DefaultSceneRoot", &DefaultSceneRoot_UnrealSharp);
-		SimpleConstructionScript->AddNode(Node);
-		RootComponentNode = FCSRootNodeInfo(Node, SimpleConstructionScript);
+		const bool bHasSceneComponents = AllNodes.ContainsByPredicate([](const FCSNodeInfo& NodeInfo)
+		{
+			return IsValid(NodeInfo.Node) && IsValid(NodeInfo.Node->ComponentClass) && NodeInfo.Node->ComponentClass->IsChildOf<USceneComponent>();
+		});
+
+		if (!Outer->HasAnyClassFlags(CLASS_Abstract) || bHasSceneComponents)
+		{
+			// Last resort, make a default scene root.
+			// Abstract C# actor base classes without scene components skip this so concrete subclasses
+			// can declare their own RootComponent without being demoted under DefaultSceneRoot.
+			USCS_Node* Node = CreateNode(SimpleConstructionScript, Outer, USceneComponent::StaticClass(), "DefaultSceneRoot", &DefaultSceneRoot_UnrealSharp);
+			SimpleConstructionScript->AddNode(Node);
+			RootComponentNode = FCSRootNodeInfo(Node, SimpleConstructionScript);
+		}
 	}
 }
 
