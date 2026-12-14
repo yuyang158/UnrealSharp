@@ -1,5 +1,6 @@
 ﻿#include "CSManagedDelegate.h"
 
+#include "CSManagedCallStack.h"
 #include "CSManager.h"
 #include "Engine/World.h"
 
@@ -23,6 +24,7 @@ void FCSManagedDelegate::Invoke(UObject* WorldContextObject, bool bDispose)
 
 	{
 		UCSManager::FCSCurrentWorldContext CurrentWorldContext(WorldContext);
+		FCSManagedCallStackScope ManagedCallScope(nullptr, nullptr, TEXT("FCSManagedDelegate::Invoke"));
 		GetManagedCallbacks().InvokeDelegate(CallbackHandle.GetHandle());
 	}
 

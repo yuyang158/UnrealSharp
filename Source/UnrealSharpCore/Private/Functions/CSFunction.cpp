@@ -1,5 +1,6 @@
 #include "Functions/CSFunction.h"
 #include "Functions/CSFunction_Params.h"
+#include "CSManagedCallStack.h"
 #include "CSManagedGCHandle.h"
 #include "CSManager.h"
 #include "CSUnrealSharpSettings.h"
@@ -79,6 +80,7 @@ void UCSFunctionBase::InvokeManagedMethod(UObject* ObjectToInvokeOn, FFrame& Sta
 	int32 ReturnCode;
 	{
 		UCSManager::FCSCurrentWorldContext CurrentWorldContext(WorldContext);
+		FCSManagedCallStackScope ManagedCallScope(ManagedFunction->GetOwnerClass(), ManagedFunction, TEXT("UCSFunctionBase::InvokeManagedMethod"));
 		ReturnCode = GetManagedCallbacks().InvokeManagedMethod(
 			UCSManager::Get().FindManagedObject(ObjectToInvokeOn).GetPointer(),
 			ManagedFunction->MethodHandle->GetPointer(),
