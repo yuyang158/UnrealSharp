@@ -1,5 +1,8 @@
 {
   "ScriptDirectoryName": "Script",
   "GlueExcludedModules": [],
-  "GlueExcludedPlugins": []
+  "GlueExcludedPlugins": [],
+  "ExcludedHeaderPaths": [
+    "Engine/Source/Editor/JsonUtilitiesEditor/Private/Tests/JsonSchemaGeneratorTests.h"
+  ]
 }
