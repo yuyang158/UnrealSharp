@@ -1,6 +1,7 @@
 <Project>
     <PropertyGroup>
         <UE5RulesProjPath>$(EngineDir)\Intermediate\Build\BuildRulesProjects\UE5Rules\UE5Rules.csproj</UE5RulesProjPath>
+        <UEBuildVersionPath>$(EngineDir)\Build\Build.version</UEBuildVersionPath>
     </PropertyGroup>
 
     <PropertyGroup Condition="Exists('$(UE5RulesProjPath)')">
@@ -9,9 +10,30 @@
         <UE5Rules_DefineConstants>$([System.Text.RegularExpressions.Regex]::Replace($(UE5Rules_DefineConstants), '\s+', ''))</UE5Rules_DefineConstants>
     </PropertyGroup>
 
+    <!-- Fallback when UBT's UbtPluginDefineConstants is absent (e.g. VS/dotnet build).
+         Without UE_5_X_OR_LATER, UnrealSharpManagedGlue compiles the pre-5.9 AlternateObject
+         path which no longer exists on EpicGames.UHT and breaks UHT glue export. -->
+    <PropertyGroup Condition="'$(UbtPluginDefineConstants)' == '' And Exists('$(UEBuildVersionPath)')">
+        <_UEBuildVersionContent>$([System.IO.File]::ReadAllText('$(UEBuildVersionPath)'))</_UEBuildVersionContent>
+        <_UEMinorVersion>$([System.Text.RegularExpressions.Regex]::Match($(_UEBuildVersionContent), '"MinorVersion"\s*:\s*(?&lt;v&gt;\d+)').Groups['v'].Value)</_UEMinorVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_UEMinorVersion)' != ''">
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 0">$(DefineConstants);UE_5_0_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 1">$(DefineConstants);UE_5_1_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 2">$(DefineConstants);UE_5_2_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 3">$(DefineConstants);UE_5_3_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 4">$(DefineConstants);UE_5_4_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 5">$(DefineConstants);UE_5_5_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 6">$(DefineConstants);UE_5_6_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 7">$(DefineConstants);UE_5_7_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 8">$(DefineConstants);UE_5_8_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 9">$(DefineConstants);UE_5_9_OR_LATER</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::ValueOrDefault('$(_UEMinorVersion)', '0')) &gt;= 10">$(DefineConstants);UE_5_10_OR_LATER</DefineConstants>
+    </PropertyGroup>
+
     <PropertyGroup>
         <TargetFramework>net8.0</TargetFramework>
-        <TargetFramework Condition="$(UE5Rules_DefineConstants.Contains('UE_5_8_OR_LATER'))">net10.0</TargetFramework>
+        <TargetFramework Condition="$(UE5Rules_DefineConstants.Contains('UE_5_8_OR_LATER')) Or $(DefineConstants.Contains('UE_5_8_OR_LATER'))">net10.0</TargetFramework>
     </PropertyGroup>
     
 </Project>
