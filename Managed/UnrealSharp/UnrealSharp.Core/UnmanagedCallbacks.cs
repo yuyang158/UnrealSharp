@@ -194,18 +194,23 @@ public static class UnmanagedCallbacks
         IntPtr returnValueBuffer, 
         IntPtr exceptionTextBuffer)
     {
+        object? managedObject = null;
         try
         {
             IntPtr methodHandle = GCHandleUtilities.GetObjectFromHandlePtrFast<IntPtr>(methodHandlePtr)!;
-            object managedObject = GCHandleUtilities.GetObjectFromHandlePtrFast<object>(managedObjectHandle)!;
+            managedObject = GCHandleUtilities.GetObjectFromHandlePtrFast<object>(managedObjectHandle);
             delegate*<object, IntPtr, IntPtr, void> methodPtr = (delegate*<object, IntPtr, IntPtr, void>) methodHandle;
-            methodPtr(managedObject, argumentsBuffer, returnValueBuffer);
+            methodPtr(managedObject!, argumentsBuffer, returnValueBuffer);
             return 0;
         }
         catch (Exception ex)
         {
             ManagedExceptionHooks.Raise(ex, ManagedExceptionSite.InvokeManagedMethod);
             StringMarshaller.ToNative(exceptionTextBuffer, 0, ex.ToString());
+            if (ex is NullReferenceException)
+            {
+                LogUnrealSharpCore.LogWarning($"[ManagedHandle] Invoke handle=0x{managedObjectHandle:X} target={managedObject?.GetType().FullName ?? "null"} registered={GCHandleUtilities.DescribeStrongReferences(managedObjectHandle)} methodHandle=0x{methodHandlePtr:X}");
+            }
             LogUnrealSharpCore.LogError($"Exception during InvokeManagedMethod: {ex.Message}");
             return 1;
         }

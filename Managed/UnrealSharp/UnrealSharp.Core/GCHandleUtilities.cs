@@ -9,6 +9,24 @@ namespace UnrealSharp.Core;
 public static class GCHandleUtilities
 {
     private static readonly ConcurrentDictionary<AssemblyLoadContext, ConcurrentDictionary<GCHandle, object>> StrongRefsByAssembly = new();
+    private static int duplicateRegistrations;
+    private static int missedRemovals;
+
+    internal static string DescribeStrongReferences(IntPtr pointer)
+    {
+        if (pointer == IntPtr.Zero) return "zero";
+
+        GCHandle handle = GCHandle.FromIntPtr(pointer);
+        List<string> owners = new();
+        foreach (var (context, references) in StrongRefsByAssembly)
+        {
+            if (references.TryGetValue(handle, out object? value))
+            {
+                owners.Add($"{context.Name}/{value.GetType().FullName}");
+            }
+        }
+        return owners.Count == 0 ? "none" : string.Join(", ", owners);
+    }
     
     public static GCHandle AllocateStrongPointer(object value, Assembly alc)
     {
@@ -31,7 +49,11 @@ public static class GCHandleUtilities
             return new ConcurrentDictionary<GCHandle, object>();
         });
             
-        strongReferences.TryAdd(weakHandle, value);
+        if (!strongReferences.TryAdd(weakHandle, value) && Interlocked.Increment(ref duplicateRegistrations) <= 20)
+        {
+            IntPtr pointer = GCHandle.ToIntPtr(weakHandle);
+            LogUnrealSharpCore.LogWarning($"[ManagedHandle] Duplicate handle=0x{pointer:X} new={loadContext.Name}/{value.GetType().FullName} registered={DescribeStrongReferences(pointer)}");
+        }
         return weakHandle;
     }
 
@@ -50,9 +72,12 @@ public static class GCHandleUtilities
                 throw new InvalidOperationException("AssemblyLoadContext is null.");
             }
             
-            if (StrongRefsByAssembly.TryGetValue(assemblyLoadContext, out ConcurrentDictionary<GCHandle, object>? strongReferences))
+            bool removed = StrongRefsByAssembly.TryGetValue(assemblyLoadContext, out ConcurrentDictionary<GCHandle, object>? strongReferences)
+                && strongReferences.TryRemove(handle, out _);
+            if (!removed && Interlocked.Increment(ref missedRemovals) <= 20)
             {
-                strongReferences.TryRemove(handle, out _);
+                IntPtr pointer = GCHandle.ToIntPtr(handle);
+                LogUnrealSharpCore.LogWarning($"[ManagedHandle] Removal miss handle=0x{pointer:X} context={assemblyLoadContext.Name} assembly={assembly.GetName().Name} registered={DescribeStrongReferences(pointer)}");
             }
         }
 
