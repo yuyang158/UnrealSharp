@@ -72,8 +72,16 @@ public static class GCHandleUtilities
                 throw new InvalidOperationException("AssemblyLoadContext is null.");
             }
             
-            bool removed = StrongRefsByAssembly.TryGetValue(assemblyLoadContext, out ConcurrentDictionary<GCHandle, object>? strongReferences)
-                && strongReferences.TryRemove(handle, out _);
+            bool removed = TryRemoveStrongReference(assemblyLoadContext, handle);
+            // UCSManager disposes interface wrappers with the wrapped UObject's assembly.
+            // The wrapper can be registered in a different context. Remove it before the slot is reused.
+            if (!removed && handle.Target is { } target &&
+                AssemblyLoadContext.GetLoadContext(target.GetType().Assembly) is { } targetContext &&
+                targetContext != assemblyLoadContext)
+            {
+                removed = TryRemoveStrongReference(targetContext, handle);
+            }
+
             if (!removed && Interlocked.Increment(ref missedRemovals) <= 20)
             {
                 IntPtr pointer = GCHandle.ToIntPtr(handle);
@@ -83,6 +91,9 @@ public static class GCHandleUtilities
 
         handle.Free();
     }
+
+    private static bool TryRemoveStrongReference(AssemblyLoadContext context, GCHandle handle) =>
+        StrongRefsByAssembly.TryGetValue(context, out var references) && references.TryRemove(handle, out _);
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void FreeAssembly(Assembly assembly)
