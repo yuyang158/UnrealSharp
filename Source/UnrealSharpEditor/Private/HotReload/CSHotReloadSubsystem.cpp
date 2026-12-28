@@ -123,6 +123,7 @@ void UCSHotReloadSubsystem::PerformHotReload(const FCSHotReloadOptions& Options)
 	UE_LOGFMT(LogUnrealSharpEditor, Display, "Starting C# Hot Reload...");
 	
 	CurrentHotReloadStatus = EHotReloadStatus::Active;
+	bHasUntriedChanges = false;
 	double StartTime = FPlatformTime::Seconds();
 
 	FScopedSlowTask Progress(5, LOCTEXT("HotReload", "Reloading C#..."));
@@ -284,6 +285,7 @@ void UCSHotReloadSubsystem::OnStopPlayingPIE(bool IsSimulating)
 	
 	if (GetDefault<UCSUnrealSharpEditorSettings>()->AutomaticHotReloading != Off)
 	{
+		bHasUntriedChanges = true;
 		PerformHotReload();
 	}
 }
@@ -296,7 +298,7 @@ bool UCSHotReloadSubsystem::Tick(float DeltaTime)
 		ProcessPendingFileChanges();
 	}
 	
-	if (FCSHotReloadUtilities::ShouldHotReloadOnEditorFocus(this))
+	if (bHasUntriedChanges && FCSHotReloadUtilities::ShouldHotReloadOnEditorFocus(this))
 	{
 		PerformHotReload();
 	}
@@ -408,6 +410,8 @@ void UCSHotReloadSubsystem::HandleScriptFileChanges(const TArray<FFileChangeData
 	{
 		PendingModifiedAssemblies.Add(ModifiedAssembly);
 	}
+
+	bHasUntriedChanges = true;
 	
 	if (FCSHotReloadUtilities::ShouldDeferHotReloadRequest(ModifiedAssembly))
 	{
